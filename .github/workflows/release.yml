@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - {runner: macos-latest, platform: mac, arch: arm64, ext: dmg}
-          - {runner: macos-latest, platform: mac, arch: x64, ext: dmg}
+          - {runner: macos-15-intel, platform: mac, arch: x64, ext: dmg}
           - {runner: windows-latest, platform: win, arch: x64, ext: exe}
           - {runner: ubuntu-22.04, platform: linux, arch: x64, ext: AppImage}
     runs-on: ${{ matrix.runner }}
