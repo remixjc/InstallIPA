@@ -1,0 +1,50 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-latest, platform: mac, arch: arm64, ext: dmg}
+          - {runner: macos-latest, platform: mac, arch: x64, ext: dmg}
+          - {runner: windows-latest, platform: win, arch: x64, ext: exe}
+          - {runner: ubuntu-22.04, platform: linux, arch: x64, ext: AppImage}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: node -e "if ('v'+require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack -- --${{ matrix.platform }} --${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*.${{ matrix.ext }}
+          if-no-files-found: error
+          compression-level: 0
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: assets
+          merge-multiple: true
+      - working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum InstallIPA-macOS-{arm64,x64}.dmg InstallIPA-Windows-x64.exe InstallIPA-Linux-x64.AppImage > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "InstallIPA $GITHUB_REF_NAME" --generate-notes --notes "通过 USB 安装已签名的 IPA。macOS 为临时签名，未经公证，Windows 未签名。请根据电脑架构下载并核对 SHA256SUMS.txt。" ./*

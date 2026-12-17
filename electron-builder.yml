@@ -1,0 +1,21 @@
+appId: io.github.remixjc.installipa
+productName: InstallIPA
+files:
+  - src/**/*
+npmRebuild: false
+asarUnpack:
+  - node_modules/appium-ios-tuntap/**/*
+mac:
+  icon: build/icon.icns
+  category: public.app-category.utilities
+  identity: "-"
+  hardenedRuntime: false
+  target: dmg
+  artifactName: InstallIPA-macOS-${arch}.dmg
+win:
+  target: nsis
+  artifactName: InstallIPA-Windows-${arch}.exe
+linux:
+  category: Utility
+  target: AppImage
+  artifactName: InstallIPA-Linux-${arch}.AppImage

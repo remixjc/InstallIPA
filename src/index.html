@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+<title>InstallIPA · 安装IPA</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header><img src="logo.svg" width="35" alt=""><strong>InstallIPA</strong><span>安装IPA</span><button id="help">连接帮助</button></header>
+<div class="row">
+  <svg width="21" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
+  <select aria-label="目标设备" id="target"><option>正在查找设备…</option></select>
+  <span id="status">检测中</span>
+  <button id="refresh" aria-label="刷新设备" title="刷新设备"><svg viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button>
+</div>
+<main id="drop">
+  <img src="package.svg" width="146" alt="">
+  <h1 id="heading">将 IPA 文件拖到这里</h1>
+  <div aria-live="polite" id="message">正在查找设备…</div>
+  <progress hidden max="100"></progress>
+  <div class="actions"><button id="action">选择 IPA 文件</button><button hidden id="change">更换文件</button></div>
+</main>
+<footer>仅支持已签名且适用于目标设备的 IPA 文件</footer>
+<dialog><h2>如何连接设备</h2>
+<p>用支持数据传输的 USB 线连接 iPhone 或 iPad，解锁设备。</p>
+<p id="driver"></p>
+<p>在设备上点按“信任”并输入密码，然后刷新设备列表。多台设备连接时，请先选择安装目标。</p>
+<form method="dialog"><button>知道了</button></form></dialog>
+<script src="ui.js"></script>
+</body></html>
