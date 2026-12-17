@@ -1,0 +1,47 @@
+name: Complete v1.1.0 on Intel
+on:
+  push:
+    branches: ['release-helper/v1.1.0-intel']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  intel:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 47dcbc1d56e03e9f1c872f418d432b7259ebb342
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup update stable --no-self-update
+      - run: npm ci && npm test && npm run signer -- x64 && npm run pack -- --mac --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-x64
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: intel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE: 47dcbc1d56e03e9f1c872f418d432b7259ebb342
+    steps:
+      - run: |
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.1.0 --jq .object.sha)" = "$SOURCE"
+          test "$(gh api repos/$GH_REPO/actions/runs/49998086745 --jq .head_sha)" = "$SOURCE"
+          gh run download 49998086745 -n mac-arm64 -n linux-x64 -n win-x64 -D other
+          gh run download "$GITHUB_RUN_ID" -n mac-x64 -D assets
+          mv other/mac-arm64/*.dmg other/linux-x64/*.AppImage other/win-x64/*.exe assets/
+          cd assets
+          sha256sum InstallIPA-macOS-{arm64,x64}.dmg InstallIPA-Windows-x64.exe InstallIPA-Linux-x86_64.AppImage > SHA256SUMS.txt
+          if gh release view v1.1.0 >/dev/null 2>&1; then exit 0; fi
+          gh release create v1.1.0 --verify-tag --title "InstallIPA v1.1.0" --generate-notes --notes "支持 Apple ID 签名与 USB 安装。账号签名使用非官方接口及第三方 Anisette 服务，操作前请阅读说明。macOS 为临时签名，未经公证，Windows 未签名。请根据电脑架构下载并核对 SHA256SUMS.txt。" ./*
