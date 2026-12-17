@@ -71,3 +71,54 @@ for(const scenario of ['ok','unplugged','rejected']) {
     assert.equal(cleaned,staged)
   })
 }
+
+test('check the main bundle for profile and signature, independent of filename',async()=>{
+  for (const complete of [true,false]) {
+    const name = path.join(dir,complete?'unsigned.ipa':'signed.ipa')
+    const zip = new ZipFile()
+    for(const item of ['Info.plist','_CodeSignature/CodeResources',
+      complete?'embedded.mobileprovision':'PlugIns/Test.appex/embedded.mobileprovision']) {
+      zip.addBuffer(Buffer.from('test'),'Payload/Example.app/'+item)
+    }
+    zip.end()
+    await pipeline(zip.outputStream,fs.createWriteStream(name))
+    assert.equal((await ios.inspect(name)).needsSigning,!complete)
+  }
+  const e = Error('ApplicationVerificationFailed: Failed to verify code signature of /private/...')
+  assert.equal(ios.signatureError(e),true)
+  assert.doesNotMatch(ios.explain(e),/private/)
+})
+
+test('repackage a temporary signed copy and clean up on error',async()=>{
+  const {signAndInstall} = await import('../src/signing.mjs')
+  const original = fs.readFileSync(file)
+  const session = new AbortController()
+  const credentials = {email:'test@example.invalid',password:'mock'}
+  let temp
+  await assert.rejects(signAndInstall({file,target,credentials,session,notify:()=>{},
+    async sign(_,request){
+      assert.equal(request.udid,target.id)
+      assert.equal(credentials.password,undefined)
+      temp = request.path
+      fs.mkdirSync(path.join(temp,'_CodeSignature'))
+      fs.writeFileSync(path.join(temp,'_CodeSignature','CodeResources'),'mock')
+      fs.writeFileSync(path.join(temp,'embedded.mobileprovision'),'mock')
+    },
+    async install(copy){
+      assert.notEqual(copy,file)
+      assert.equal((await ios.inspect(copy)).needsSigning,false)
+      throw Error('disconnected')
+    }
+  }),/disconnected/)
+  assert.equal(fs.existsSync(temp),false)
+  assert.deepEqual(fs.readFileSync(file),original)
+})
+test('refuse IPA symlinks before starting the signer',async()=>{
+  const {unpack} = await import('../src/signing.mjs')
+  const name = path.join(dir,'link.ipa')
+  const zip = new ZipFile()
+  zip.addBuffer(Buffer.from('test'),'Payload/Example.app/Info.plist',{mode:0o120777})
+  zip.end()
+  await pipeline(zip.outputStream,fs.createWriteStream(name))
+  await assert.rejects(unpack(name,dir,new AbortController().signal),/符号链接/)
+})

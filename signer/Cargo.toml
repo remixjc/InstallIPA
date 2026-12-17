@@ -1,0 +1,16 @@
+[package]
+name = "installipa-signer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+isideload = "=0.6.3"
+serde_json = "1"
+plist = "1.10"
+rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "std"] }
+tokio = { version = "1.54", features = ["rt-multi-thread"] }
+
+[profile.release]
+strip = true
+opt-level = 1

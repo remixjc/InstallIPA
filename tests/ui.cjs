@@ -12,7 +12,7 @@ async function test() {
       window.devices = [{id:'sampleABC123',name:'我的 iPhone',version:'18.5',ready:true}]
       window.calls = []
       window.ipa = {
-        platform:'darwin',devices:async()=>window.devices,
+        signEvent:cb=>window.eventFromSigner=cb,platform:'darwin',devices:async()=>window.devices,
         choose:async file=>({name:file?.name || 'Demo.ipa'}),
         progress:f=>window.report=f,
         install:async id=>{
@@ -47,6 +47,47 @@ async function test() {
     await page.evaluate(()=>window.finish({ok:true}))
     await page.waitForSelector('#message.success')
     assert.deepEqual(await page.evaluate(()=>window.calls),['tablet987654','sampleABC123'])
+    await page.evaluate(()=>{
+      window.ipa.choose = async()=>({name:'Unsigned Test.ipa',needsSigning:true})
+      window.ipa.install = async(id,auth)=>{
+        if (!auth?.consent || auth.password !== 'mock' || id !== 'sampleABC123') throw Error('invalid login')
+        window.eventFromSigner({type:'code'})
+        return new Promise(resolve=>window.finish=resolve)
+      }
+      window.ipa.answer = value=>{
+        if(value==='123456') window.eventFromSigner({type:'team',choices:[{id:'A',name:'Personal'},{id:'B',name:'Business'}]})
+        if(value==='B') window.finish({ok:true})
+      }
+      window.ipa.cancel = ()=>window.finish({cancelled:true})
+    })
+    await page.click('#action')
+    await page.waitForSelector('#login')
+    if (process.argv.includes('--preview')) await page.screenshot({path:'site/signing.png'})
+    assert.equal(await page.locator('#consent').isChecked(),false)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#signer',{state:'hidden'})
+    assert.equal(await page.innerText('#action'),'签名并安装')
+    for(const cancel of [true,false]) {
+      await page.click('#action')
+      await page.fill('#email','mock@example.invalid')
+      await page.fill('#password','mock')
+      await page.check('#consent')
+      await page.click('#login button:not(.cancel)')
+      await page.waitForSelector('#code')
+      assert.equal(await page.inputValue('#password'),'')
+      if(cancel) {
+        await page.click('#challenge .cancel')
+        await page.waitForSelector('#action')
+        assert.match(await page.innerText('#message'),/已取消/)
+        continue
+      }
+      await page.fill('#code','123456')
+      await page.click('#challenge button:not(.cancel)')
+      await page.selectOption('#team','B')
+      await page.click('#challenge button:not(.cancel)')
+      await page.waitForSelector('#message.success')
+      assert.equal(await page.inputValue('#code'),'')
+    }
     console.log('UI passed')
   } finally {await browser.close()}
 }

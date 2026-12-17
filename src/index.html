@@ -19,11 +19,28 @@
   <progress hidden max="100"></progress>
   <div class="actions"><button id="action">选择 IPA 文件</button><button hidden id="change">更换文件</button></div>
 </main>
-<footer>仅支持已签名且适用于目标设备的 IPA 文件</footer>
+<footer>已签名的 IPA 直接安装，缺少签名时可用 Apple ID 签名</footer>
 <dialog><h2>如何连接设备</h2>
 <p>用支持数据传输的 USB 线连接 iPhone 或 iPad，解锁设备。</p>
 <p id="driver"></p>
 <p>在设备上点按“信任”并输入密码，然后刷新设备列表。多台设备连接时，请先选择安装目标。</p>
 <form method="dialog"><button>知道了</button></form></dialog>
+<dialog id="signer" aria-labelledby="signTitle">
+  <h2 id="signTitle">使用 Apple ID 签名</h2>
+  <p id="reason"></p>
+  <form id="login" autocomplete="off">
+    <label>Apple ID<input required type="text" id="email" spellcheck="false" autocapitalize="none" placeholder="邮箱或手机号码" maxlength="254"></label>
+    <label>密码<input required id="password" type="password" autocomplete="off" maxlength="512" placeholder="Apple 账号密码"></label>
+    <div class="policy">通过非官方接口向 Apple 登录，使用第三方 ani.iloader.app 生成认证辅助数据。密码和验证码不保存，签名私钥与认证辅助数据保存在系统凭据库。</div>
+    <label class="consent"><input required type="checkbox" id="consent">我同意使用上述服务，向 Apple 注册设备、应用标识和应用组并申请开发证书，可能占用账号配额。</label>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button>登录并签名安装</button></div>
+  </form>
+  <form id="challenge" hidden autocomplete="off">
+    <input type="text" id="code" aria-label="六位验证码" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="六位验证码">
+    <select id="team" aria-label="开发团队"></select>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button>继续</button></div>
+  </form>
+  <div id="working" hidden><progress></progress><button type="button" class="cancel">取消签名</button></div>
+</dialog>
 <script src="ui.js"></script>
 </body></html>

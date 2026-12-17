@@ -19,3 +19,7 @@ linux:
   category: Utility
   target: AppImage
   artifactName: InstallIPA-Linux-${arch}.AppImage
+extraResources:
+  - from: native
+    to: .
+    filter: ["installipa-signer*"]

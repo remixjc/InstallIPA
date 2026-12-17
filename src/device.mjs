@@ -47,11 +47,21 @@ export async function inspect(file) {
   if (!meta.isFile()) throw Error('请选择 IPA 文件。')
   const zip = await openPromise(file)
   try {
+    // Presence is a hint only. The device is authoritative for signature validity.
+    const files = new Set()
+    let root
     for await (const entry of zip.eachEntry()) {
-      if (/^Payload\/[^/]+\.app\/Info\.plist$/.test(entry.fileName) && entry.uncompressedSize > 0)
-        return {name:basename(file), size:meta.size}
+      const match = /^(Payload\/[^/]+\.app\/)(Info\.plist|embedded\.mobileprovision|_CodeSignature\/CodeResources)$/.exec(entry.fileName)
+      if (!match || !entry.uncompressedSize) continue
+      if (match[2] === 'Info.plist') {
+        if (root) throw Error('IPA 中包含多个主应用。')
+        root = match[1]
+      }
+      files.add(entry.fileName)
     }
-    throw Error('IPA 中缺少应用的 Info.plist。')
+    if (!root) throw Error('IPA 中缺少应用的 Info.plist。')
+    const needsSigning = !files.has(root+'embedded.mobileprovision') || !files.has(root+'_CodeSignature/CodeResources')
+    return {name:basename(file), size:meta.size, needsSigning}
   } finally { zip.close() }
 }
 
@@ -91,10 +101,13 @@ export async function install(file, target, report, services = Services, list = 
   }
 }
 
+export function signatureError(error) {
+  return /verification|signature|provision|0xe80080|entitlement|integrity/i.test(error.message || String(error))
+}
+
 export function explain(error) {
   const message = error.message || String(error)
-  if (/verification|signature|provision|0xe80080|entitlement|integrity/i.test(message))
-    return '请检查 IPA 签名、描述文件和设备授权。' + message.slice(0,120)
+  if (signatureError(error)) return '设备拒绝了应用签名，请检查证书、描述文件和设备授权。'
   if (/pair|lockdown|trust|password|locked/i.test(message)) return '请解锁设备，在电脑和设备上确认信任后重试。'
   if (/ENOENT|EACCES/.test(message)) return '无法读取文件，请检查文件位置和访问权限。'
   if (/zip|central directory|end of file/i.test(message)) return '无法读取 IPA，请确认文件完整。'

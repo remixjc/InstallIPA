@@ -31,3 +31,19 @@ dialog::backdrop{background:#10193b55}
 h2{margin:0;font-size:19px}
 form{display:flex;justify-content:flex-end}
 [hidden]{display:none}
+#signer{width:min(94%,436px);max-width:none;max-height:96vh;padding:20px 24px;font-size:13px;line-height:1.5}
+#reason{margin:7px 0 14px;color:#515e7b;overflow-wrap:anywhere}
+#signer form{display:grid;gap:11px;justify-content:stretch;grid-template-columns:minmax(0,1fr)}
+#signer [hidden]{display:none}
+#login label:not(.consent){display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#signer input:not([type=checkbox]),#signer select{border:1px solid #d7ddef;background:white;padding:9px 12px;border-radius:9px;font:inherit;font-weight:400;width:76%}
+#signer #challenge input,#signer select{width:100%}
+.policy{background:#f5f7ff;border-radius:10px;padding:10px 12px;color:#485675}
+.consent{display:flex;align-items:flex-start;gap:7px;cursor:pointer}
+.consent input{margin:3px 0 0;accent-color:#4356ed}
+.buttons,#working{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.buttons button{padding:10px 16px}
+#signer .cancel{background:white;color:#515e7b;box-shadow:none}
+#signer .cancel:hover{background:#edf0ff}
+#working progress{margin:0;flex:1}
+#code{letter-spacing:4px}

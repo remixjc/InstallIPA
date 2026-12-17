@@ -9,13 +9,82 @@ const driver = {
 }[window.ipa.platform]
 byId('driver').textContent = driver
 byId('help').onclick = () => document.querySelector('dialog').showModal()
+const signer = byId('signer'), login = byId('login'), challenge = byId('challenge')
+const code = byId('code'), team = byId('team'), working = byId('working')
+let authorize, cancelling = false
+function signView(panel,title,reason) {
+  byId('signTitle').textContent = title
+  byId('reason').textContent = reason
+  for (const form of [login,challenge,working]) form.hidden = form !== panel
+}
+function closeSigner() {
+  authorize = null
+  cancelling = false
+  login.reset()
+  challenge.reset()
+  team.replaceChildren()
+  signer.close()
+}
+function requestLogin(rejected) {
+  const why = rejected ? '设备拒绝了原签名' : '此 IPA 缺少签名或描述文件'
+  signView(login,'使用 Apple ID 签名',why+'。签名后安装到 '+target.selectedOptions[0].textContent+'。')
+  signer.showModal()
+  byId('email').focus()
+  return new Promise(resolve=>{ authorize = resolve })
+}
+login.onsubmit = event => {
+  event.preventDefault()
+  const email = byId('email').value.trim()
+  if (!email || !authorize) return
+  authorize({email,password:byId('password').value,consent:byId('consent').checked})
+  authorize = null
+  login.reset()
+  signView(working,'正在准备签名','请保持设备解锁并连接。')
+}
+function cancelSigning(event) {
+  event.preventDefault()
+  if (authorize) { authorize(null); closeSigner() }
+  else if (!cancelling) {
+    cancelling = true
+    signView(working,'正在取消','请稍候…')
+    window.ipa.cancel()
+  }
+}
+signer.oncancel = cancelSigning
+signer.querySelectorAll('.cancel').forEach(button=>button.onclick=cancelSigning)
+window.ipa.signEvent(msg=>{
+  if (!signer.open || cancelling) return
+  if (msg.type === 'code' || msg.type === 'team') {
+    const verify = msg.type === 'code'
+    code.hidden = code.disabled = !verify
+    team.hidden = team.disabled = verify
+    code.required = verify
+    code.value = ''
+    if (verify) {
+      signView(challenge,'双重认证',(msg.retry?'请重新输入。':'')+(msg.sms?'请输入短信中的六位验证码。':'请输入你在受信任设备上收到的六位验证码。'))
+      code.focus()
+    } else {
+      team.replaceChildren(...msg.choices.map(t=>new Option((t.name||'开发团队')+' · '+t.id,t.id)))
+      signView(challenge,'选择开发团队','将使用所选团队注册设备、申请证书并签名。')
+      team.focus()
+    }
+  } else signView(working,msg.stage,'请保持设备解锁并连接。')
+})
+challenge.onsubmit = event=>{
+  event.preventDefault()
+  const answer = code.disabled ? team.value : code.value
+  code.value = ''
+  signView(working,'正在验证','请保持设备解锁并连接。')
+  window.ipa.answer(answer)
+}
+
 let explicit = '', file, busy = false, scanning = false, feedback = '', kind = '', hint = '', count = 0
 function render() {
   heading.textContent = file?.name || '将 IPA 文件拖到这里'
   heading.title = heading.textContent
   message.textContent = feedback || hint || (file ? '已就绪，请确认目标设备' : '选择后将自动安装到当前设备')
   message.className = kind
-  action.textContent = file ? '安装到设备' : '选择 IPA 文件'
+  action.textContent = !file ? '选择 IPA 文件' : file.needsSigning ? '签名并安装' : '安装到设备'
   action.disabled = !!file && !target.value
   action.hidden = busy
   change.hidden = !file || busy
@@ -76,15 +145,29 @@ async function run(input, replace = false) {
     if (!id) { feedback = ''; return }
     feedback = '正在连接设备…'
     render()
-    const result = await window.ipa.install(id)
+    let result = file.needsSigning ? {needsSigning:true} : await window.ipa.install(id)
+    if (result?.needsSigning) {
+      file.needsSigning = true
+      const credentials = await requestLogin(result.rejected)
+      if (credentials) {
+        const task = window.ipa.install(id,credentials)
+        credentials.password = ''
+        result = await task
+      }
+      if (!credentials || result?.cancelled) {
+        feedback = '已取消签名，文件已保留。'
+        return
+      }
+    }
     if (!result?.ok) throw Error(result?.error || '安装未完成，请重试。')
     feedback = file.name + ' 安装成功'
     file = null
     kind = 'success'
   } catch (error) { fail(error) }
-  finally { busy = false; render(); scan() }
+  finally { closeSigner(); busy = false; render(); scan() }
 }
 window.ipa.progress((stage,percent) => {
+  if (signer.open) closeSigner()
   progressBar.value = percent
   message.textContent = stage+' · '+percent+'%'
 })
