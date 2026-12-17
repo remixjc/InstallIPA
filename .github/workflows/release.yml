@@ -25,6 +25,8 @@ jobs:
       - run: node -e "if ('v'+require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
       - run: npm ci
       - run: npm test
+      - if: runner.os == 'Linux'
+        run: node tests/ui.cjs
       - run: npm run pack -- --${{ matrix.platform }} --${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
@@ -46,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum InstallIPA-macOS-{arm64,x64}.dmg InstallIPA-Windows-x64.exe InstallIPA-Linux-x64.AppImage > SHA256SUMS.txt
+          sha256sum InstallIPA-macOS-{arm64,x64}.dmg InstallIPA-Windows-x64.exe InstallIPA-Linux-x86_64.AppImage > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "InstallIPA $GITHUB_REF_NAME" --generate-notes --notes "通过 USB 安装已签名的 IPA。macOS 为临时签名，未经公证，Windows 未签名。请根据电脑架构下载并核对 SHA256SUMS.txt。" ./*

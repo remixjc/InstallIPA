@@ -1,7 +1,7 @@
 {
   "name": "installipa",
   "productName": "InstallIPA",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "安装IPA · USB installer for signed iOS applications",
   "author": "remixjc",
   "private": true,

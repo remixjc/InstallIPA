@@ -37,6 +37,7 @@ async function scan() {
     option.disabled = !d.ready
     return option
   })
+  if (count === 1 && !list[0].ready) options.length = 0
   if (count !== 1 || !list[0].ready)
     options.unshift(new Option(count > 1 ? '请选择目标设备' : count ? list[0].name : '等待连接设备', ''))
   const key = JSON.stringify(devices)
