@@ -88,6 +88,52 @@ async function test() {
       await page.waitForSelector('#message.success')
       assert.equal(await page.inputValue('#code'),'')
     }
+    // A repeated authentication request must leave the IPA selected.
+    await page.evaluate(()=>{
+      window.ipa.install = async()=>{
+        window.answers = []
+        window.eventFromSigner({type:'method',choices:[{id:'device',name:'受信任设备'},{id:'sms:7',name:'短信 · 尾号 86'}]})
+        return new Promise(resolve=>window.finish=resolve)
+      }
+      window.ipa.answer = value=>{
+        window.answers.push(value)
+        if(value==='sms:7') window.eventFromSigner({type:'code',sms:true})
+        else if(value==='000001') window.eventFromSigner({type:'code',sms:true,retry:true})
+        else if(value==='001234') window.finish({error:'提交验证码后，Apple 再次要求认证。已停止发码，稍后可换一种方式登录。'})
+      }
+    })
+    for (const [width,height] of [[560,520],[390,844],[1440,900]]) {
+      await page.setViewportSize({width,height})
+      const check = async step=>{
+        assert.equal(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('dialog[open],#message,main')].every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight)),true)
+        if(process.argv.includes('--auth-shots')) await page.screenshot({path:'.tmp/auth-'+width+'-'+step+'.png',scale:'css'})
+      }
+      await page.click('#action')
+      await page.fill('#email','mock@example.invalid')
+      await page.fill('#password','mock')
+      await page.check('#consent')
+      await page.click('#login button:not(.cancel)')
+      await page.waitForSelector('#method')
+      assert.equal(await page.inputValue('#method'),'device')
+      await page.selectOption('#method','sms:7')
+      await check('method')
+      await page.click('#confirmChallenge')
+      assert.match(await page.innerText('#reason'),/短信/)
+      await page.fill('#code','000001')
+      await page.click('#confirmChallenge')
+      assert.equal(await page.inputValue('#code'),'')
+      assert.match(await page.innerText('#reason'),/核对/)
+      await page.hover('#confirmChallenge')
+      assert.equal(await page.locator('#confirmChallenge').evaluate(button=>getComputedStyle(button).color),'rgb(255, 255, 255)')
+      await check('retry')
+      await page.fill('#code','001234')
+      await page.click('#confirmChallenge')
+      await page.waitForSelector('#message.error')
+      assert.match(await page.innerText('#message'),/停止发码/)
+      assert.equal(await page.innerText('#heading'),'Unsigned Test.ipa')
+      assert.deepEqual(await page.evaluate(()=>window.answers),['sms:7','000001','001234'])
+      await check('error')
+    }
     console.log('UI passed')
   } finally {await browser.close()}
 }

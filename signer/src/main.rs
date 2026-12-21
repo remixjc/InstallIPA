@@ -1,8 +1,11 @@
 // One invocation per signing request. stdin/stdout are private pipes to Electron.
 // Never include raw library errors, account data or authentication tokens in output.
+mod auth;
+mod certificate;
+mod profiles;
 use isideload::{
     anisette::remote_v3::RemoteV3AnisetteProvider,
-    auth::apple_account::{AppleAccount, TwoFactorCallbackParams, TwoFactorCallbackResponse},
+    auth::apple_account::AppleAccount,
     dev::{developer_session::DeveloperSession, devices::DevicesApi, teams::DeveloperTeam},
     sideload::{
         SideloaderBuilder, TeamSelection,
@@ -12,6 +15,7 @@ use isideload::{
     util::{
         callbacks::{ExtensionsBehaviorCallbackBox, MaxCertsCallbackBox},
         keyring_storage::KeyringStorage,
+        storage::SideloadingStorage,
     },
 };
 use serde_json::{Value, json};
@@ -75,8 +79,36 @@ fn check_paths(dir: &std::path::Path) -> Option<()> {
     Some(())
 }
 
+async fn login(email: &str, request: &Value) -> Result<DeveloperSession, &'static str> {
+    let provider = RemoteV3AnisetteProvider::new("https://ani.iloader.app", storage(), "2".into())
+        .map_err(|_| "network")?;
+    send(json!({"type":"login"}));
+    let mut account = AppleAccount::builder(email)
+        .anisette_provider(provider)
+        .err_429_retries(Some(0))
+        .login(
+            request["password"].as_str().ok_or("input")?,
+            async |params| {
+                auth::challenge(params, |prompt| {
+                    send(prompt);
+                    receive().unwrap_or_default()
+                })
+            },
+        )
+        .await
+        .map_err(auth::login_error)?;
+
+    send(json!({"type":"prepare"}));
+    DeveloperSession::from_account(&mut account)
+        .await
+        .map_err(|_| "developer")
+}
+
 async fn sign() -> Result<(), &'static str> {
     let mut request = receive().ok_or("input")?;
+    if request["operation"] == "export" {
+        return certificate::export(request).await;
+    }
     let path = PathBuf::from(request["path"].as_str().ok_or("input")?);
     let email = request["email"].as_str().ok_or("input")?.to_owned();
     let udid = request["udid"].as_str().ok_or("input")?.to_owned();
@@ -92,43 +124,11 @@ async fn sign() -> Result<(), &'static str> {
     app.main_bundle_id().map_err(|_| "bundle")?;
     app.main_app_name().map_err(|_| "bundle")?;
     drop(app);
-    let provider = RemoteV3AnisetteProvider::new("https://ani.iloader.app", storage(), "2".into())
-        .map_err(|_| "network")?;
-    let two_factor = async |params: TwoFactorCallbackParams| {
-        if params.unknown {
-            return Ok(TwoFactorCallbackResponse::Abort);
-        }
-        send(json!({"type":"code","sms":params.sms,"retry":params.last_error.is_some()}));
-        let reply = receive().unwrap_or_default();
-        if let Some(code) = reply["code"]
-            .as_str()
-            .filter(|s| s.len() == 6 && s.bytes().all(|b| b.is_ascii_digit()))
-        {
-            Ok(TwoFactorCallbackResponse::SubmitCode(code.to_owned()))
-        } else {
-            Ok(TwoFactorCallbackResponse::Abort)
-        }
-    };
-    send(json!({"type":"login"}));
-    let mut account = AppleAccount::builder(&email)
-        .anisette_provider(provider)
-        .login(request["password"].as_str().ok_or("input")?, two_factor)
-        .await
-        .map_err(|e| {
-            let text = e.to_string().to_lowercase();
-            if text.contains("anisette") || text.contains("network") || text.contains("connect") {
-                "network"
-            } else if text.contains("keyring") || text.contains("keychain") {
-                "keyring"
-            } else {
-                "login"
-            }
-        })?;
+    use sha2::{Digest, Sha256};
+    let account = hex::encode(Sha256::digest(email.as_bytes()));
+    let cache_dir = profiles::cache_dir(&request, &account);
+    let session = login(&email, &request).await?;
     request.take();
-    send(json!({"type":"prepare"}));
-    let session = DeveloperSession::from_account(&mut account)
-        .await
-        .map_err(|_| "developer")?;
     let mut loader = SideloaderBuilder::<MaxCertsCallbackBox, ExtensionsBehaviorCallbackBox>::new(
         session, email,
     )
@@ -148,7 +148,8 @@ async fn sign() -> Result<(), &'static str> {
         .await
         .map_err(|_| "device")?;
     send(json!({"type":"sign"}));
-    loader
+    let team_id = team.team_id.clone();
+    let (signed_path, _) = loader
         .sign_app(
             path,
             Some(team),
@@ -168,6 +169,14 @@ async fn sign() -> Result<(), &'static str> {
                 "sign"
             }
         })?;
+    // Cache only the main profile written by the signer, never an input IPA's profile.
+    if let Some(dir) = cache_dir
+        && let Ok(Some(der)) = storage().retrieve_data(&format!("{account}/last-cert"))
+        && let Ok(bytes) = std::fs::read(signed_path.join("embedded.mobileprovision"))
+        && let Ok(profile) = profiles::Profile::read(bytes, &team_id, &der)
+    {
+        let _ = profiles::cache(&dir, &profile, &der);
+    }
     Ok(())
 }
 

@@ -7,7 +7,8 @@ button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:t
 button:hover{background:#edf0ff;color:#3341d3}
 button:disabled,select:disabled{opacity:.72;cursor:default}
 :focus-visible{outline:3px solid #849aff;outline-offset:2px}
-#help{margin-left:auto;color:#515e7b;font-size:13px}
+#export{margin-left:auto}
+#export,#help{color:#515e7b;font-size:13px}
 .row{border:1px solid #e0e5f2;border-radius:14px;padding:10px 12px 10px 16px;margin:19px 0 16px;color:#626c85}
 select{flex:1;min-width:0;padding:6px 0;color:#151b38;font-weight:600;text-overflow:ellipsis}
 #status{font-size:12px;padding:4px 9px;border-radius:20px;background:#eff1f7}
@@ -23,7 +24,7 @@ h1{font-size:22px;margin:8px 0;font-weight:700;max-width:100%;white-space:nowrap
 #message.success{color:#087553}
 .actions{margin-top:20px}
 #action,form button{justify-content:center;background:#4356ed;color:white;border-radius:12px;padding:12px 26px;font-weight:600;box-shadow:0 5px 12px #4051e726}
-#action:hover,form button:hover{background:#3341d3}
+#action:hover,form button:hover{background:#3341d3;color:white}
 progress{margin-top:16px;width:70%;accent-color:#4356ed}
 footer{text-align:center;padding-top:15px}
 dialog{width:85%;max-width:420px;color:inherit;border:none;box-shadow:0 20px 60px #182a6230;border-radius:20px;line-height:1.7}
@@ -35,9 +36,9 @@ form{display:flex;justify-content:flex-end}
 #reason{margin:7px 0 14px;color:#515e7b;overflow-wrap:anywhere}
 #signer form{display:grid;gap:11px;justify-content:stretch;grid-template-columns:minmax(0,1fr)}
 #signer [hidden]{display:none}
-#login label:not(.consent){display:flex;align-items:center;justify-content:space-between;font-weight:600}
-#signer input:not([type=checkbox]),#signer select{border:1px solid #d7ddef;background:white;padding:9px 12px;border-radius:9px;font:inherit;font-weight:400;width:76%}
-#signer #challenge input,#signer select{width:100%}
+#signer form>label:not(.consent):not([hidden]){display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#signer input:not([type=checkbox]),#signer select{flex:none;border:1px solid #d7ddef;background:white;padding:9px 12px;border-radius:9px;font:inherit;font-weight:400;width:76%}
+#signer #challenge input,#signer #challenge select{width:100%}
 .policy{background:#f5f7ff;border-radius:10px;padding:10px 12px;color:#485675}
 .consent{display:flex;align-items:flex-start;gap:7px;cursor:pointer}
 .consent input{margin:3px 0 0;accent-color:#4356ed}
@@ -47,3 +48,22 @@ form{display:flex;justify-content:flex-end}
 #signer .cancel:hover{background:#edf0ff}
 #working progress{margin:0;flex:1}
 #code{letter-spacing:4px}
+
+#details{font-variant-numeric:tabular-nums;white-space:pre-line;overflow-wrap:anywhere}
+#backupHint{color:#515e7b}
+#signer [role=alert]{color:#b62541}
+#export:disabled{opacity:.5}
+@media(max-width:435px){header span{display:none}header{gap:6px}}
+@media(max-width:355px){header strong{font-size:17px}header img{width:27px}header{gap:2px}#help,#export{padding:6px}}
+#profileSummary,#appIdentifier{overflow-wrap:anywhere}
+#profileId{font-weight:600;color:#151b38}
+#profileRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+#signer #viewDevices,#signer #back{background:transparent;color:#3341d3;box-shadow:none}
+#signer #viewDevices{padding:3px 0}
+#signer #viewDevices:hover,#signer #back:hover{text-decoration:underline}
+#profileDevices{padding-left:28px;margin:0;max-height:min(40vh,212px);overflow:auto;line-height:1.8;user-select:text;overflow-wrap:anywhere;font:12px/1.8 ui-monospace,monospace}
+#profileDevices li{padding-block:5px;border-bottom:1px solid #e0e5f2}
+#profileDevices .current{color:#087553;font-weight:600}
+#save:disabled{opacity:.52}
+#signer #backup .buttons{gap:4px}
+@media(max-width:450px){header span{display:none}}

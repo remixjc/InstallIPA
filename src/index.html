@@ -5,7 +5,7 @@
 <title>InstallIPA · 安装IPA</title>
 <link rel="stylesheet" href="style.css">
 <body>
-<header><img src="logo.svg" width="35" alt=""><strong>InstallIPA</strong><span>安装IPA</span><button id="help">连接帮助</button></header>
+<header><img src="logo.svg" width="35" alt=""><strong>InstallIPA</strong><span>安装IPA</span><button id="export">导出签名文件</button><button id="help">连接帮助</button></header>
 <div class="row">
   <svg width="21" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
   <select aria-label="目标设备" id="target"><option>正在查找设备…</option></select>
@@ -35,10 +35,44 @@
     <label class="consent"><input required type="checkbox" id="consent">我同意使用上述服务，向 Apple 注册设备、应用标识和应用组并申请开发证书，可能占用账号配额。</label>
     <div class="buttons"><button type="button" class="cancel">取消</button><button>登录并签名安装</button></div>
   </form>
+  <form id="lookup" hidden autocomplete="off">
+    <label>Apple ID<input required id="account" maxlength="254" autocapitalize="none" spellcheck="false" placeholder="签名时填写的邮箱或手机号码"></label>
+    <label>文件来源<select id="source"><option value="local">本机签名记录</option><option value="online">从 Apple 查询（含旧版）</option></select></label>
+    <div id="offlineHint" class="policy">旧版没有缓存描述文件。首次导出 Feather 套件或申请通配符，请选择「从 Apple 查询」。</div>
+    <label id="onlinePassword" hidden>账号密码<input type="password" id="applePassword" autocomplete="off" maxlength="512" placeholder="Apple 账号密码" disabled required></label>
+    <label class="consent" id="onlinePolicy" hidden><input type="checkbox" id="lookupConsent" disabled required>我同意使用非官方接口及第三方 ani.iloader.app 登录 Apple，查询证书和应用标识。仅按我的选择获取描述文件。密码和验证码不会保存。</label>
+    <div id="lookupError" role="alert" hidden></div>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button id="findCertificate">查找证书</button></div>
+  </form>
+  <form id="backup" hidden autocomplete="off">
+    <div class="policy" id="details"></div>
+    <label id="formatLabel">文件格式<select id="format">
+      <option value="zip">Feather 签名套件 · .zip</option>
+      <option value="mobileprovision">描述文件 · .mobileprovision</option>
+      <option value="p12">证书和私钥 · .p12</option>
+      <option value="cer">公开证书 · .cer</option>
+    </select></label>
+    <label id="profileLabel" hidden>应用标识<select id="profile"></select></label>
+    <div id="profileSummary" class="policy" hidden>
+      <div id="profileId"></div>
+      <div id="profileRow"><span id="profileDate"></span><button type="button" id="viewDevices"></button></div>
+    </div>
+    <label id="passLabel">导出密码<input id="passphrase" required type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="至少 8 个字符，单独设置"></label>
+    <label id="repeatLabel">确认密码<input id="repeat" required type="password" maxlength="128" autocomplete="new-password" placeholder="再次输入导出密码"></label>
+    <div id="backupHint"></div>
+    <div id="saveError" role="alert" hidden></div>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button type="button" id="back" hidden>上一步</button><button id="save">选择保存位置…</button></div>
+  </form>
+  <form id="deviceList" hidden>
+    <div id="appIdentifier" class="policy"></div>
+    <ol id="profileDevices"></ol>
+    <div class="buttons"><button type="button" id="returnToFiles">返回</button></div>
+  </form>
   <form id="challenge" hidden autocomplete="off">
     <input type="text" id="code" aria-label="六位验证码" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="六位验证码">
+    <select id="method" aria-label="验证方式" hidden disabled></select>
     <select id="team" aria-label="开发团队"></select>
-    <div class="buttons"><button type="button" class="cancel">取消</button><button>继续</button></div>
+    <div class="buttons"><button type="button" class="cancel">取消</button><button id="confirmChallenge">继续</button></div>
   </form>
   <div id="working" hidden><progress></progress><button type="button" class="cancel">取消签名</button></div>
 </dialog>

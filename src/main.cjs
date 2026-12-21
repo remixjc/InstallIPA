@@ -1,6 +1,28 @@
-const {app, BrowserWindow, dialog, ipcMain, Menu} = require('electron')
+const electron = require('electron')
+const {app, BrowserWindow, dialog, ipcMain} = electron
+const {fetchProfile,saveFiles} = require('./export.cjs')
+const {createTray} = require('./tray.cjs')
 const path = require('node:path')
 let win, ios, pending, signing, busy = false, devices = []
+
+let tray, quitting = false
+const profilesDir = path.join(app.getPath('userData'),'profiles')
+const binary = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname,'..','native'),
+  process.platform === 'win32' ? 'installipa-signer.exe' : 'installipa-signer')
+
+function showWindow() {
+  if (!win) openWindow()
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+function command(action) {
+  showWindow()
+  if (busy) return
+  const send = ()=>win?.webContents.send('menu-command',action)
+  if (win.webContents.isLoadingMainFrame()) win.webContents.once('did-finish-load',send)
+  else send()
+}
 
 function openWindow() {
   win = new BrowserWindow({
@@ -14,7 +36,12 @@ function openWindow() {
   win.on('close', e => {
     if (busy) {
       e.preventDefault()
-      dialog.showMessageBox(win,{message:'请等待安装完成后再关闭窗口。'})
+      quitting = false
+      showWindow()
+      dialog.showMessageBox(win,{message:'请先取消当前操作或等待完成。'})
+    } else if (tray && !quitting) {
+      e.preventDefault()
+      win.hide()
     }
   })
   win.on('closed', () => { win = null; pending = null })
@@ -45,6 +72,31 @@ handle('choose', async file => {
 })
 handle('sign-answer',value=>typeof value === 'string' && signing?.answer?.(value))
 handle('sign-cancel',()=>{ signing?.abort() })
+handle('export-certificate',async credentials=>{
+  if (busy || typeof credentials?.email !== 'string' || !credentials.email.trim()) return {error:'请先填写 Apple ID。'}
+  const request = {operation:'export',profilesDir,email:credentials.email.trim()}
+  if (credentials.online) {
+    if (!credentials.consent || typeof credentials.password !== 'string' || !credentials.password)
+      return {error:'请确认登录并查询证书。'}
+    request.password = credentials.password
+    delete credentials.password
+  }
+  busy = true
+  signing = new AbortController()
+  try {
+    const {invokeSigner} = await import('./signing.mjs')
+    await invokeSigner(binary,request,msg=>win.webContents.send('sign-event',msg),signing)
+    return {ok:true}
+  } catch(error) {
+    if (signing.signal.aborted) return {cancelled:true}
+    return {error:error.reason ? error.message : '导出未完成，请重试。',lookup:error.reason==='noCache'}
+  } finally {
+    busy = false
+    signing = null
+  }
+})
+handle('fetch-profile',id=>fetchProfile(dialog,win,signing,id))
+handle('save-certificate',(format,passphrase,profile)=>saveFiles(dialog,win,signing,format,passphrase,profile))
 handle('install', async (id,credentials) => {
   const device = devices.find(d => d.id === id && d.ready)
   if (busy || !pending || !device) throw Error('请检查设备和 IPA 文件。')
@@ -60,11 +112,9 @@ handle('install', async (id,credentials) => {
         throw Error('请确认登录与签名授权。')
       if (!(await ios.usbDevices()).some(d=>d.id===device.id && d.connection===device.connection))
         throw Error('设备已断开，请重新连接。')
-      const binary = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname,'..','native'),
-        process.platform === 'win32' ? 'installipa-signer.exe' : 'installipa-signer')
       const {signAndInstall} = await import('./signing.mjs')
       signing = new AbortController()
-      await signAndInstall({file,target:device,binary,credentials,session:signing,
+      await signAndInstall({file,profilesDir,target:device,binary,credentials,session:signing,
         notify:msg=>win.webContents.send('sign-event',msg),
         install:async signed=>{
           if ((await ios.inspect(signed)).needsSigning) throw Error('签名结果缺少描述文件或签名资源。')
@@ -85,11 +135,17 @@ handle('install', async (id,credentials) => {
     throw error
   } finally { busy = false; signing = null }
 })
-app.whenReady().then(async () => {
-  ios = await import('./device.mjs')
-  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
-  else Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},{role:'editMenu'},{role:'windowMenu'}]))
-  openWindow()
-  app.on('activate', () => { if (!win) openWindow() })
-}).catch(error => { console.error(error); app.exit(1) })
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance',()=>{ if (ios) showWindow() })
+  app.on('before-quit',()=>{ quitting = true })
+  app.on('will-quit',()=>tray?.destroy())
+  app.whenReady().then(async () => {
+    ios = await import('./device.mjs')
+    openWindow()
+    try { tray = createTray(electron,showWindow,command) }
+    catch { console.warn('系统托盘不可用，仍可从主窗口操作。') }
+    app.on('activate',showWindow)
+  }).catch(error => { console.error(error); app.exit(1) })
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+}

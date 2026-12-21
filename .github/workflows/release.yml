@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - if: runner.os == 'Linux'
-        run: node tests/ui.cjs
+        run: node tests/ui.cjs && node tests/export-ui.cjs
       - run: npm run signer -- ${{ matrix.arch }}
       - run: npm run pack -- --${{ matrix.platform }} --${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
