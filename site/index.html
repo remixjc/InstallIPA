@@ -6,21 +6,24 @@
 <title>InstallIPA 安装IPA · 在电脑上安装 iPhone 和 iPad 应用</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
-<meta name="description" content="连接 iPhone 或 iPad，拖入 IPA 即可安装。支持 Apple ID 签名。支持 macOS、Windows 10/11 和 Linux 桌面。">
+<meta name="description" content="在 macOS、Windows 10/11 和 Linux 上通过 USB 安装 IPA，支持 Apple ID 签名、导出开发证书、描述文件和 Feather 签名套件。">
 </head>
 <body>
 <header><nav>
 <a class="brand" href="./"><img src="logo.svg" width="38" height="38" alt="">InstallIPA</a>
-<a href="#download">下载</a><a href="#help">常见问题</a>
+<a href="#download">下载</a>
+<a class="guide" href="#export">签名文件</a>
+<a class="guide" href="#signing">Apple ID 签名</a>
+<a href="#help">常见问题</a>
 <a href="https://github.com/remixjc/InstallIPA" class="git"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.3 1.8 1.3 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.8-1.5-2.6-.3-5.4-1.3-5.4-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.2-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.4 5.9.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub</a>
 </nav></header>
 <main>
 <div class="wash">
 <section class="hero">
 <div class="intro">
-<div class="name">InstallIPA &nbsp; / &nbsp; 安装IPA</div>
+<a class="name" href="#export"><span>v1.3.0</span> 新增 Feather 签名套件导出 <span aria-hidden="true">→</span></a>
 <h1>拖入 <em>IPA</em>，<br>装到 iPhone。</h1>
-<p>用 USB 连接 iPhone 或 iPad。已签名的 IPA 可直接安装，缺少签名时可登录 Apple ID，在电脑上完成签名。</p>
+<p>用 USB 连接 iPhone 或 iPad，拖入已获设备授权的 IPA 即可安装。缺少签名时，可用自己的 Apple ID 在电脑上签名。</p>
 <a class="cta" href="#download"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 InstallIPA</a>
 <div class="os">macOS &nbsp; · &nbsp; Windows 10 / 11 &nbsp; · &nbsp; Linux</div>
 </div>
@@ -28,7 +31,7 @@
 </section>
 </div>
 <section id="download">
-<div class="title"><h2>选择你的系统</h2><a href="https://github.com/remixjc/InstallIPA/releases/latest">发布记录与校验和 ↗</a></div>
+<div class="title"><h2>选择你的系统</h2><a href="https://github.com/remixjc/InstallIPA/releases/latest">v1.3.0 发布说明 ↗</a></div>
 <div class="platforms">
 <article>
 <h3><svg viewBox="0 0 24 24"><path d="M17 1c.1 1.8-1.2 4.7-4.4 5 .1-2.4 1.9-4.6 4.4-5ZM21 17c-.4 1.3-2.5 6-4.7 6-1.3 0-2.2-.8-3.8-.8-1.5 0-2.8.8-4 .8-2.4 0-5.6-6-5.6-10.7 0-4.1 2.8-6.3 5.5-6.3 1.5 0 3 .9 4 .9s2.8-1.1 4.6-1.1c1.3 0 3.1.6 4.3 2.2-3.7 2.4-3.6 7 .1 8.9Z"/></svg>macOS</h3>
@@ -47,12 +50,28 @@
 <div><a download href="https://github.com/remixjc/InstallIPA/releases/latest/download/InstallIPA-Linux-x86_64.AppImage">下载 AppImage ↓</a></div>
 </article>
 </div>
-<p class="notice">macOS 版使用临时签名，未经 Apple 公证。Windows 版未签名。系统可能提示风险，请核对来源及 SHA-256 校验和。</p>
+<p class="notice">macOS 版使用临时签名，未经 Apple 公证。Windows 版未签名。系统可能提示风险，请核对来源及 <a href="https://github.com/remixjc/InstallIPA/releases/latest/download/SHA256SUMS.txt">SHA-256 校验和 ↓</a>。</p>
 </section>
-<section id="signing">
+<section id="export" class="feature">
+<div>
+<h2>导出 Feather 签名套件</h2>
+<ol>
+<li><strong>打开「导出签名文件」</strong>
+在原签名电脑上，从主窗口或系统托盘进入，输入签名时的 Apple ID。无需连接手机。旧版用户可选「从 Apple 查询」。</li>
+<li><strong>选择套件，核对设备</strong>
+选择「Feather 签名套件」和应用标识，核对证书及描述文件的有效期。点击「查看设备」，确认列表中有目标设备的 UDID。</li>
+<li><strong>解压后导入 Feather</strong>
+设置至少 8 个字符的导出密码并保存。解压 ZIP，在 Feather 中选择 <code>.p12</code> 和 <code>.mobileprovision</code> 文件并输入导出密码。</li>
+</ol>
+<p class="privacy">仅 .p12 文件加密，ZIP 本身未加密。描述文件包含设备标识，请勿公开分享套件或密码。</p>
+<a href="https://github.com/remixjc/InstallIPA#描述文件与-feather">查看描述文件与通配符说明 ↗</a>
+</div>
+<img src="feather.png" loading="lazy" width="560" height="520" alt="导出签名文件示例，已选 Feather 签名套件和通配符标识，可查看两台授权设备">
+</section>
+<section id="signing" class="feature">
 <div>
 <h2>未签名的 IPA 怎么装？</h2>
-<p>拖入文件，选好设备。遇到缺少签名或设备拒绝原签名时，InstallIPA 会提示你登录 Apple ID。确认授权后，按提示输入验证码、选择开发团队，软件会签名并安装。原文件保持不变。</p>
+<p>选好设备，拖入 IPA。缺少签名或设备拒绝原签名时，按提示登录 Apple ID。如果需要双重认证，请通过受信任设备或短信接收验证码。选好开发团队后，InstallIPA 会签名并安装，原文件保持不变。</p>
 <p>签名功能仍在测试，使用非官方 Apple 接口及第三方服务 ani.iloader.app。注册设备、证书和应用标识会占用配额。密码和验证码不会保存。</p>
 <a href="https://github.com/remixjc/InstallIPA#apple-id-签名实验性">查看签名流程及隐私说明 ↗</a>
 </div>
@@ -65,6 +84,9 @@
 <p>请使用支持数据传输的 USB 线，解锁设备并确认信任。macOS 在访达中选择设备，Windows 需安装并打开「Apple 设备」应用。Linux 请先启动 usbmuxd，再用 libimobiledevice 的 <code>idevicepair pair</code> 配对。返回 InstallIPA 刷新列表。</p></details>
 <details><summary>支持哪些 IPA 文件？</summary><p>请使用可信、适配目标设备且有权安装的 IPA。加密应用或需要特殊权限的应用可能无法重签。开发签名的应用可能需要在设备上启用开发者模式。到期后可重新签名，暂不支持自动续签。</p></details>
 <details><summary>同时连接多台设备，如何选择？</summary><p>在窗口顶部选择设备，核对名称与标识末六位，再拖入文件。如果已选好文件，请选定设备后点击「安装到设备」。</p></details>
+<details><summary>关掉窗口后，怎么再次安装或退出？</summary><p>在 macOS 菜单栏或系统托盘点击 InstallIPA 图标，选择「安装 IPA…」「导出签名文件…」或「显示主窗口」。选择「退出 InstallIPA」即可完全退出。Linux 桌面需支持托盘图标。</p></details>
+<details><summary>可以单独导出证书或描述文件吗？</summary><p>可以。在「导出签名文件」中选择带私钥的加密证书（.p12）、公开证书（.cer）或描述文件（.mobileprovision）。公开证书无法单独用于签名。导出 .p12 需要本机保留原签名私钥，Apple 无法恢复丢失的私钥。</p></details>
+<details><summary>找不到匹配的描述文件怎么办？</summary><p>选择「从 Apple 查询」，核对开发团队，选中应用标识并点击「获取描述文件」。如需申请通配符标识，确认后才会注册，可能占用团队配额。取消导出不会撤销注册。部分应用和扩展需要专用标识。</p></details>
 <details><summary>怎么打开 Linux 版？</summary><p>在文件属性的权限设置里允许作为程序执行，再双击 AppImage。部分发行版还需要安装 FUSE 2。</p></details>
 </div></section>
 </main>
